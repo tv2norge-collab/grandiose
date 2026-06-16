@@ -135,6 +135,24 @@ const tmp       = require("tmp")
         shell.mv(path.join(dir1, "NDI SDK for Linux/lib/x86_64-linux-gnu/*"),           "ndi/lib/lnx-x64/")
         shell.mv(path.join(dir1, "NDI SDK for Linux/lib/aarch64-rpi4-linux-gnueabi/*"), "ndi/lib/lnx-a64/")
 
+        /*  dereference the libndi.so / libndi.so.6 symlinks into real files:
+            node-gyp "copies" preserves symlinks, so copying only the symlinks
+            (binding.gyp) would leave dangling links next to the addon because
+            the real versioned .so (libndi.so.6.x.y) is not itself copied.  */
+        for (const sub of [ "lnx-x86", "lnx-x64", "lnx-a64" ]) {
+            const ldir = path.join("ndi/lib", sub)
+            if (!fs.existsSync(ldir))
+                continue
+            for (const name of fs.readdirSync(ldir)) {
+                const p = path.join(ldir, name)
+                if (fs.lstatSync(p).isSymbolicLink()) {
+                    const real = fs.realpathSync(p)
+                    fs.rmSync(p)
+                    fs.copyFileSync(real, p)
+                }
+            }
+        }
+
         /*  remove temporary files  */
         console.log("-- removing temporary files")
         shell.rm("-f", file1)
